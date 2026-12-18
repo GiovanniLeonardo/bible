@@ -292,10 +292,12 @@
                         <i data-lucide="key" class="w-3.5 h-3.5 text-indigo-500"></i> Gemini API Key (Stored Locally)
                     </label>
                     <input type="password" id="apiKeyInput" placeholder="Paste your AIzaSy... key here" class="w-full px-3 py-2.5 rounded-xl border text-xs bg-zinc-50 border-zinc-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-white outline-none focus:border-indigo-500">
-                    <div class="flex justify-between items-center mt-2">
-                        <span class="text-[10px] text-zinc-500">Saved only on this device—never in GitHub.</span>
-                        <button onclick="saveApiKey()" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Save Key</button>
+                    <div class="flex justify-between items-center mt-2.5 gap-2">
+                        <button onclick="testApiKey()" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700">Test Key</button>
+                        <button onclick="saveApiKey()" class="text-xs font-bold px-4 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Save Key</button>
                     </div>
+                    <p id="apiTestStatus" class="text-[11px] mt-2 hidden"></p>
+                    <p class="text-[10px] text-zinc-500 mt-1">Saved only on this device—never in GitHub.</p>
                 </div>
 
                 <div class="h-px w-full bg-zinc-200 dark:bg-zinc-800"></div>
@@ -397,14 +399,130 @@
 
         // Helper to safely get API key from local device storage
         function getApiKey() {
-            return localStorage.getItem('bible_gemini_api_key') || '';
+            return (localStorage.getItem('bible_gemini_api_key') || '').trim();
         }
 
         function saveApiKey() {
             const val = document.getElementById('apiKeyInput').value.trim();
             localStorage.setItem('bible_gemini_api_key', val);
+            localStorage.removeItem('bible_gemini_model'); // Reset cached model so it re-detects
             updateApiWarningDot();
-            alert(val ? 'API Key saved securely to this device!' : 'API Key cleared.');
+            const status = document.getElementById('apiTestStatus');
+            status.classList.remove('hidden', 'text-red-500', 'text-green-600');
+            status.classList.add('text-indigo-600', 'dark:text-indigo-400');
+            status.innerText = val ? 'Key saved! Tap "Test Key" to verify.' : 'API Key cleared.';
+        }
+
+        // Automatically ask Google's API for available models on this key
+        async function discoverBestModel(apiKey) {
+            try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+                const data = await res.json();
+                if (!res.ok) return { error: data?.error?.message || `HTTP ${res.status}` };
+
+                const validModels = (data.models || [])
+                    .filter(m => m.supportedGenerationMethods && m.supportedGenerationMethods.includes('generateContent'))
+                    .map(m => m.name.replace(/^models\//, ''));
+
+                if (validModels.length === 0) {
+                    return { error: "No models supporting generateContent were found for this API key." };
+                }
+
+                // Prefer flash models, then pro, then the first available
+                const preferred =
+                    validModels.find(m => m === 'gemini-3.5-flash-lite') ||
+                    validModels.find(m => m.includes('3.5') && m.includes('flash')) ||
+                    validModels.find(m => m.includes('flash-lite')) ||
+                    validModels.find(m => m.includes('flash') && !m.includes('image') && !m.includes('tts') && !m.includes('2.5')) ||
+                    validModels.find(m => m.includes('pro')) ||
+                    validModels[0];
+
+                localStorage.setItem('bible_gemini_model', preferred);
+                return { model: preferred };
+            } catch (err) {
+                return { error: err.message || "Network error discovering models" };
+            }
+        }
+
+        async function testApiKey() {
+            const key = document.getElementById('apiKeyInput').value.trim();
+            const status = document.getElementById('apiTestStatus');
+            status.classList.remove('hidden', 'text-red-500', 'text-green-600', 'text-indigo-600');
+            
+            if (!key) {
+                status.classList.add('text-red-500');
+                status.innerText = 'Please paste an API key first.';
+                return;
+            }
+
+            status.classList.add('text-zinc-500');
+            status.innerText = 'Detecting available Gemini models...';
+            localStorage.removeItem('bible_gemini_model');
+
+            const res = await callGemini("Say OK", "Reply with just the word OK.", key);
+            if (res.error) {
+                status.classList.remove('text-zinc-500');
+                status.classList.add('text-red-500');
+                status.innerText = `Error: ${res.error}`;
+            } else {
+                localStorage.setItem('bible_gemini_api_key', key);
+                updateApiWarningDot();
+                const usedModel = localStorage.getItem('bible_gemini_model') || 'Gemini';
+                status.classList.remove('text-zinc-500');
+                status.classList.add('text-green-600', 'dark:text-green-400');
+                status.innerText = `Success! Connected using ${usedModel}.`;
+            }
+        }
+
+        // Centralized Gemini Caller with automatic ListModels discovery
+        async function callGemini(prompt, systemInstruction, overrideKey = null) {
+            const apiKey = overrideKey || getApiKey();
+            if (!apiKey) return { error: "No API key saved. Please add it in Settings." };
+
+            let model = localStorage.getItem('bible_gemini_model');
+            if (!model) {
+                const discovered = await discoverBestModel(apiKey);
+                if (discovered.error) return { error: discovered.error };
+                model = discovered.model;
+            }
+
+            const doRequest = async (modelName) => {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const payload = {
+                    contents: [{ parts: [{ text: prompt }] }],
+                    systemInstruction: { parts: [{ text: systemInstruction }] }
+                };
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                return { ok: res.ok, status: res.status, data };
+            };
+
+            try {
+                let result = await doRequest(model);
+
+                // If cached model is deprecated, unavailable to new users, or removed, re-discover once
+                if (!result.ok && (result.status === 404 || (result.data?.error?.message || '').includes('no longer available'))) {
+                    localStorage.removeItem('bible_gemini_model');
+                    const discovered = await discoverBestModel(apiKey);
+                    if (discovered.error) return { error: discovered.error };
+                    model = discovered.model;
+                    result = await doRequest(model);
+                }
+
+                if (!result.ok) {
+                    return { error: result.data?.error?.message || `HTTP ${result.status}` };
+                }
+
+                const text = result.data.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (text) return { text };
+                return { error: "No text returned by AI." };
+            } catch (err) {
+                return { error: err.message || "Network error" };
+            }
         }
 
         function updateApiWarningDot() {
@@ -603,8 +721,7 @@
 
         // Cross-References Modal Handler
         async function openCrossReferences(verseNum, verseText) {
-            const apiKey = getApiKey();
-            if (!apiKey) {
+            if (!getApiKey()) {
                 alert("Please tap the Settings (gear) icon and enter your free Gemini API key first.");
                 openSettings();
                 return;
@@ -627,36 +744,18 @@
             modalBox.classList.remove('translate-y-full');
             lucide.createIcons();
 
-            try {
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-                
-                const prompt = `Provide theological cross-references and parallel passages for ${currentBook.name} ${currentChapter}:${verseNum} ("${verseText}").
-                List 3 to 5 key cross-references from across the Old and New Testaments that connect to this verse. For each reference, provide:
-                1. The Bible reference (e.g., Isaiah 53:5)
-                2. A brief summary of how it connects or parallels.
-                Format cleanly using markdown with clear headings and bullet points.`;
+            const prompt = `Provide theological cross-references and parallel passages for ${currentBook.name} ${currentChapter}:${verseNum} ("${verseText}").
+List 3 to 5 key cross-references from across the Old and New Testaments that connect to this verse. For each reference, provide:
+1. The Bible reference (e.g., Isaiah 53:5)
+2. A brief summary of how it connects or parallels.
+Format cleanly using markdown with clear headings and bullet points.`;
 
-                const payload = {
-                    contents: [{ parts: [{ text: prompt }] }],
-                    systemInstruction: { parts: [{ text: "You are an expert biblical scholar specializing in cross-references, biblical theology, and scriptural parallels." }] }
-                };
+            const res = await callGemini(prompt, "You are an expert biblical scholar specializing in cross-references, biblical theology, and scriptural parallels.");
 
-                const res = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-
-                const result = await res.json();
-                const textResult = result.candidates?.[0]?.content?.parts?.[0]?.text;
-
-                if (textResult) {
-                    responseContainer.innerHTML = parseMarkdown(textResult);
-                } else {
-                    responseContainer.innerHTML = `<p class="text-red-500">Could not load cross-references. Please check that your API key is valid.</p>`;
-                }
-            } catch (err) {
-                responseContainer.innerHTML = `<p class="text-red-500">Network error connecting to AI cross-reference engine.</p>`;
+            if (res.text) {
+                responseContainer.innerHTML = parseMarkdown(res.text);
+            } else {
+                responseContainer.innerHTML = `<p class="text-red-500 font-medium">Error: ${res.error}</p>`;
             }
         }
 
@@ -669,8 +768,7 @@
 
         // Deep AI Research trigger
         async function triggerAiResearchFromSelection() {
-            const apiKey = getApiKey();
-            if (!apiKey) {
+            if (!getApiKey()) {
                 alert("Please tap the Settings (gear) icon and enter your free Gemini API key first.");
                 openSettings();
                 return;
@@ -694,37 +792,19 @@
             modal.classList.remove('opacity-0', 'pointer-events-none');
             modalBox.classList.remove('translate-y-full');
 
-            try {
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-                
-                const prompt = `The user is studying ${currentAiContext} and examining this text/word: "${currentSelectedText}".
-                Provide a rigorous theological, linguistic (Greek/Hebrew Strong's nuance), and historical deep dive. Include:
-                1. **Original Language & Etymology**: Greek/Hebrew root and exact meaning.
-                2. **Historical & Cultural Setting**: What did this mean to the original audience?
-                3. **Theological Significance**: How does this connect to the broader message of Scripture?
-                Format cleanly with markdown headings and bullet points.`;
+            const prompt = `The user is studying ${currentAiContext} and examining this text/word: "${currentSelectedText}".
+Provide a rigorous theological, linguistic (Greek/Hebrew Strong's nuance), and historical deep dive. Include:
+1. **Original Language & Etymology**: Greek/Hebrew root and exact meaning.
+2. **Historical & Cultural Setting**: What did this mean to the original audience?
+3. **Theological Significance**: How does this connect to the broader message of Scripture?
+Format cleanly with markdown headings and bullet points.`;
 
-                const payload = {
-                    contents: [{ parts: [{ text: prompt }] }],
-                    systemInstruction: { parts: [{ text: "You are an expert biblical historian, linguist, and theologian." }] }
-                };
+            const res = await callGemini(prompt, "You are an expert biblical historian, linguist, and theologian.");
 
-                const res = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-
-                const result = await res.json();
-                const textResult = result.candidates?.[0]?.content?.parts?.[0]?.text;
-
-                if (textResult) {
-                    responseContainer.innerHTML = parseMarkdown(textResult);
-                } else {
-                    responseContainer.innerHTML = `<p class="text-red-500">Could not complete research. Please check that your API key is valid.</p>`;
-                }
-            } catch (err) {
-                responseContainer.innerHTML = `<p class="text-red-500">Network error connecting to theological AI engine.</p>`;
+            if (res.text) {
+                responseContainer.innerHTML = parseMarkdown(res.text);
+            } else {
+                responseContainer.innerHTML = `<p class="text-red-500 font-medium">Error: ${res.error}</p>`;
             }
         }
 
@@ -951,8 +1031,7 @@
 
         async function sendChat(e) {
             e.preventDefault();
-            const apiKey = getApiKey();
-            if (!apiKey) {
+            if (!getApiKey()) {
                 alert("Please tap the Settings (gear) icon and enter your free Gemini API key first.");
                 openSettings();
                 return;
@@ -972,35 +1051,22 @@
             `;
             history.scrollTop = history.scrollHeight;
 
-            try {
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-                
-                const payload = {
-                    contents: [{ parts: [{ text: message }] }],
-                    systemInstruction: { parts: [{ text: "You are a helpful, orthodox Christian AI Bible study companion. Provide grounded, insightful answers referencing Scripture." }] }
-                };
+            const res = await callGemini(message, "You are a helpful, orthodox Christian AI Bible study companion. Provide grounded, insightful answers referencing Scripture.");
 
-                const res = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await res.json();
-                const reply = result.candidates?.[0]?.content?.parts?.[0]?.text || "I'm having trouble answering that. Please check that your API key is valid.";
-
+            if (res.text) {
                 history.innerHTML += `
                     <div class="flex justify-start">
-                        <div class="max-w-[85%] p-4 rounded-2xl text-sm leading-relaxed bg-zinc-100 text-zinc-800 rounded-bl-none dark:bg-zinc-800 dark:text-zinc-200">${parseMarkdown(reply)}</div>
+                        <div class="max-w-[85%] p-4 rounded-2xl text-sm leading-relaxed bg-zinc-100 text-zinc-800 rounded-bl-none dark:bg-zinc-800 dark:text-zinc-200">${parseMarkdown(res.text)}</div>
                     </div>
                 `;
-                history.scrollTop = history.scrollHeight;
-            } catch (err) {
+            } else {
                 history.innerHTML += `
                     <div class="flex justify-start">
-                        <div class="max-w-[85%] p-4 rounded-2xl text-sm leading-relaxed bg-red-100 text-red-800 rounded-bl-none">Error connecting to AI chat service.</div>
+                        <div class="max-w-[85%] p-4 rounded-2xl text-sm leading-relaxed bg-red-100 text-red-800 rounded-bl-none">Error: ${res.error}</div>
                     </div>
                 `;
             }
+            history.scrollTop = history.scrollHeight;
         }
     </script>
 </body>
