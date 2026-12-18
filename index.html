@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -36,8 +37,9 @@
 
             <div class="flex items-center gap-2">
                 <span class="font-bold tracking-tight text-lg text-indigo-600 dark:text-indigo-400 hidden sm:inline">Bible AI</span>
-                <button onclick="openSettings()" class="p-2.5 rounded-full active:scale-95 transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                <button onclick="openSettings()" class="p-2.5 rounded-full active:scale-95 transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800 relative">
                     <i data-lucide="settings" class="w-5 h-5"></i>
+                    <span id="apiWarningDot" class="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full hidden"></span>
                 </button>
             </div>
         </div>
@@ -276,7 +278,7 @@
     <!-- SETTINGS MODAL -->
     <div id="settingsModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeSettings()"></div>
-        <div class="relative w-full max-w-sm rounded-3xl shadow-2xl p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+        <div class="relative w-full max-w-sm rounded-3xl shadow-2xl p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-6">
                 <h2 class="font-bold text-xl">Preferences</h2>
                 <button onclick="closeSettings()" class="p-2 bg-zinc-100 dark:bg-zinc-800 rounded-full active:scale-95">
@@ -284,6 +286,20 @@
                 </button>
             </div>
             <div class="space-y-6">
+                <!-- Secure API Key Input -->
+                <div>
+                    <label class="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-2 block flex items-center gap-1.5">
+                        <i data-lucide="key" class="w-3.5 h-3.5 text-indigo-500"></i> Gemini API Key (Stored Locally)
+                    </label>
+                    <input type="password" id="apiKeyInput" placeholder="Paste your AIzaSy... key here" class="w-full px-3 py-2.5 rounded-xl border text-xs bg-zinc-50 border-zinc-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-white outline-none focus:border-indigo-500">
+                    <div class="flex justify-between items-center mt-2">
+                        <span class="text-[10px] text-zinc-500">Saved only on this device—never in GitHub.</span>
+                        <button onclick="saveApiKey()" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Save Key</button>
+                    </div>
+                </div>
+
+                <div class="h-px w-full bg-zinc-200 dark:bg-zinc-800"></div>
+
                 <div>
                     <label class="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-3 block">Bible Version</label>
                     <div id="versionList" class="space-y-2">
@@ -379,9 +395,34 @@
         let currentSelectedText = '';
         let currentAiContext = '';
 
+        // Helper to safely get API key from local device storage
+        function getApiKey() {
+            return localStorage.getItem('bible_gemini_api_key') || '';
+        }
+
+        function saveApiKey() {
+            const val = document.getElementById('apiKeyInput').value.trim();
+            localStorage.setItem('bible_gemini_api_key', val);
+            updateApiWarningDot();
+            alert(val ? 'API Key saved securely to this device!' : 'API Key cleared.');
+        }
+
+        function updateApiWarningDot() {
+            const dot = document.getElementById('apiWarningDot');
+            if (dot) {
+                if (!getApiKey()) {
+                    dot.classList.remove('hidden');
+                } else {
+                    dot.classList.add('hidden');
+                }
+            }
+        }
+
         // Initialize App
         window.onload = () => {
             if (isDarkMode) document.documentElement.classList.add('dark');
+            document.getElementById('apiKeyInput').value = getApiKey();
+            updateApiWarningDot();
             renderBooksList();
             initHomeSelectors();
             renderVersionsList();
@@ -389,7 +430,6 @@
             loadChapter();
             renderBookmarks();
             
-            // Listen to text selection for AI research FAB
             document.addEventListener('selectionchange', () => {
                 const sel = window.getSelection().toString().trim();
                 const fab = document.getElementById('aiFab');
@@ -515,11 +555,8 @@
 
                 const textDiv = document.createElement('div');
                 textDiv.className = 'font-serif text-lg leading-[1.8] tracking-[0.01em] flex-1 text-zinc-800 dark:text-zinc-300';
-                
-                // Process words & precise red letter
                 textDiv.innerHTML = processVerseText(v.text);
 
-                // Add click listener for word studies
                 textDiv.querySelectorAll('.word-token').forEach(span => {
                     span.onclick = (e) => {
                         e.stopPropagation();
@@ -539,7 +576,6 @@
             lucide.createIcons();
         }
 
-        // Precise Red Letter parser: Only colors text inside quotation marks in Gospels (Matthew, Mark, Luke, John)
         function processVerseText(text) {
             const gospels = ["Matthew", "Mark", "Luke", "John"];
             const isGospel = gospels.includes(currentBook.name) && isRedLetter;
@@ -548,8 +584,6 @@
                 return text.split(' ').map(w => `<span class="word-token cursor-pointer hover:bg-indigo-500/10 rounded px-0.5 transition-colors">${w}</span>`).join(' ');
             }
 
-            // Parse quotes carefully
-            let html = '';
             let inQuote = false;
             const parts = text.split(/([“"„‟”""])/);
             
@@ -569,6 +603,13 @@
 
         // Cross-References Modal Handler
         async function openCrossReferences(verseNum, verseText) {
+            const apiKey = getApiKey();
+            if (!apiKey) {
+                alert("Please tap the Settings (gear) icon and enter your free Gemini API key first.");
+                openSettings();
+                return;
+            }
+
             const modal = document.getElementById('crossRefModal');
             const modalBox = document.getElementById('crossRefModalContent');
             const responseContainer = document.getElementById('crossRefResponseContainer');
@@ -587,8 +628,7 @@
             lucide.createIcons();
 
             try {
-                const apiKey = "AQ.Ab8RN6K1fD1wDQ6lQCW05OHwQJL_h0n2sGQSat3JnHUjmzCGjQ";
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
                 
                 const prompt = `Provide theological cross-references and parallel passages for ${currentBook.name} ${currentChapter}:${verseNum} ("${verseText}").
                 List 3 to 5 key cross-references from across the Old and New Testaments that connect to this verse. For each reference, provide:
@@ -613,7 +653,7 @@
                 if (textResult) {
                     responseContainer.innerHTML = parseMarkdown(textResult);
                 } else {
-                    responseContainer.innerHTML = `<p class="text-red-500">Could not load cross-references at this time.</p>`;
+                    responseContainer.innerHTML = `<p class="text-red-500">Could not load cross-references. Please check that your API key is valid.</p>`;
                 }
             } catch (err) {
                 responseContainer.innerHTML = `<p class="text-red-500">Network error connecting to AI cross-reference engine.</p>`;
@@ -629,6 +669,13 @@
 
         // Deep AI Research trigger
         async function triggerAiResearchFromSelection() {
+            const apiKey = getApiKey();
+            if (!apiKey) {
+                alert("Please tap the Settings (gear) icon and enter your free Gemini API key first.");
+                openSettings();
+                return;
+            }
+
             const modal = document.getElementById('aiModal');
             const modalBox = document.getElementById('aiModalBox');
             const responseContainer = document.getElementById('aiModalResponse');
@@ -648,8 +695,7 @@
             modalBox.classList.remove('translate-y-full');
 
             try {
-                const apiKey = "AQ.Ab8RN6K1fD1wDQ6lQCW05OHwQJL_h0n2sGQSat3JnHUjmzCGjQ";
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
                 
                 const prompt = `The user is studying ${currentAiContext} and examining this text/word: "${currentSelectedText}".
                 Provide a rigorous theological, linguistic (Greek/Hebrew Strong's nuance), and historical deep dive. Include:
@@ -675,7 +721,7 @@
                 if (textResult) {
                     responseContainer.innerHTML = parseMarkdown(textResult);
                 } else {
-                    responseContainer.innerHTML = `<p class="text-red-500">Could not complete research at this time.</p>`;
+                    responseContainer.innerHTML = `<p class="text-red-500">Could not complete research. Please check that your API key is valid.</p>`;
                 }
             } catch (err) {
                 responseContainer.innerHTML = `<p class="text-red-500">Network error connecting to theological AI engine.</p>`;
@@ -689,7 +735,6 @@
             modalBox.classList.add('translate-y-full');
         }
 
-        // Markdown Parser helper
         function parseMarkdown(text) {
             let html = text
                 .replace(/\*\*(.*?)\*\*/g, '<strong class="text-zinc-900 dark:text-zinc-100 font-semibold">$1</strong>')
@@ -701,7 +746,6 @@
             return `<p class="leading-relaxed">${html}</p>`;
         }
 
-        // Navigation drawer controls
         function openMenu() {
             document.getElementById('menuDrawer').classList.remove('-translate-x-full');
         }
@@ -773,7 +817,6 @@
             loadChapter();
         }
 
-        // Bookmarks
         function toggleBookmark(verseObj) {
             const ref = `${currentBook.name} ${currentChapter}:${verseObj.verse}`;
             const exists = bookmarks.some(b => b.reference === ref);
@@ -783,15 +826,11 @@
                 bookmarks.push({ reference: ref, text: verseObj.text });
             }
             localStorage.setItem('bible_bookmarks', JSON.stringify(bookmarks));
-            const countEl = document.getElementById('bookmarkCount');
-            if (countEl) countEl.innerText = bookmarks.length;
             renderVerses();
             renderBookmarks();
         }
 
         function renderBookmarks() {
-            const countEl = document.getElementById('bookmarkCount');
-            if (countEl) countEl.innerText = bookmarks.length;
             const list = document.getElementById('bookmarksList');
             if (bookmarks.length === 0) {
                 list.innerHTML = `<div class="text-center py-16 text-zinc-500"><p>No bookmarks saved yet. Tap verse numbers to save them.</p></div>`;
@@ -819,20 +858,19 @@
             renderBookmarks();
         }
 
-        // Tabs
         function switchTab(tab) {
             ['Home', 'Read', 'Bookmarks', 'Chat'].forEach(t => {
                 const el = document.getElementById(`section${t}`);
                 if (el) el.classList.add('hidden');
                 const btn = document.getElementById(`tab${t}Btn`);
-                if (btn) btn.className = "px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 text-zinc-500 hover:text-zinc-900 dark:hover:text-white";
+                if (btn) btn.className = "py-2.5 px-1 rounded-xl text-[10px] sm:text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-zinc-500 hover:text-zinc-900 dark:hover:text-white";
             });
             
             const targetSec = document.getElementById(`section${tab.charAt(0).toUpperCase() + tab.slice(1)}`);
             if (targetSec) targetSec.classList.remove('hidden');
             
             const targetBtn = document.getElementById(`tab${tab.charAt(0).toUpperCase() + tab.slice(1)}Btn`);
-            if (targetBtn) targetBtn.className = "px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 bg-indigo-600 text-white shadow-md";
+            if (targetBtn) targetBtn.className = "py-2.5 px-1 rounded-xl text-[10px] sm:text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 bg-indigo-600 text-white shadow-md";
             
             if (tab === 'read') {
                 document.getElementById('bottomNav').classList.remove('hidden');
@@ -841,7 +879,6 @@
             }
         }
 
-        // Settings Modal
         function openSettings() {
             document.getElementById('settingsModal').classList.remove('opacity-0', 'pointer-events-none');
         }
@@ -912,9 +949,15 @@
             }
         }
 
-        // AI Chat Handler
         async function sendChat(e) {
             e.preventDefault();
+            const apiKey = getApiKey();
+            if (!apiKey) {
+                alert("Please tap the Settings (gear) icon and enter your free Gemini API key first.");
+                openSettings();
+                return;
+            }
+
             const input = document.getElementById('chatInput');
             const message = input.value.trim();
             if (!message) return;
@@ -930,8 +973,7 @@
             history.scrollTop = history.scrollHeight;
 
             try {
-                const apiKey = "AQ.Ab8RN6K1fD1wDQ6lQCW05OHwQJL_h0n2sGQSat3JnHUjmzCGjQ";
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
                 
                 const payload = {
                     contents: [{ parts: [{ text: message }] }],
@@ -944,7 +986,7 @@
                     body: JSON.stringify(payload)
                 });
                 const result = await res.json();
-                const reply = result.candidates?.[0]?.content?.parts?.[0]?.text || "I'm having trouble answering that right now.";
+                const reply = result.candidates?.[0]?.content?.parts?.[0]?.text || "I'm having trouble answering that. Please check that your API key is valid.";
 
                 history.innerHTML += `
                     <div class="flex justify-start">
