@@ -29,13 +29,12 @@
             <button onclick="openMenu()" class="flex items-center gap-2.5 px-3 py-2 rounded-xl active:scale-95 transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800">
                 <i data-lucide="book-open" class="w-6 h-6 text-indigo-600 dark:text-indigo-400"></i>
                 <div class="flex flex-col items-start text-left">
-                    <span id="headerBookChapter" class="font-bold text-[15px] leading-none">John 1</span>
-                    <span id="headerVersion" class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">WEB</span>
+                    <span class="font-bold text-[15px] leading-none text-zinc-900 dark:text-white">Bible AI App</span>
+                    <span id="headerVersion" class="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">Modern Scripture Study</span>
                 </div>
             </button>
 
             <div class="flex items-center gap-2">
-                <span class="font-bold tracking-tight text-lg text-indigo-600 dark:text-indigo-400 hidden sm:inline">Bible AI</span>
                 <button onclick="openSettings()" class="p-2.5 rounded-full active:scale-95 transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800 relative">
                     <i data-lucide="settings" class="w-5 h-5"></i>
                     <span id="apiWarningDot" class="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full hidden"></span>
@@ -49,18 +48,21 @@
         
         <!-- TABS BAR -->
         <div class="w-full max-w-md mx-auto mb-6">
-            <div class="grid grid-cols-4 gap-1 p-1 rounded-2xl border bg-zinc-200/60 border-zinc-300/60 dark:bg-zinc-900 dark:border-zinc-800">
+            <div class="grid grid-cols-5 gap-1 p-1 rounded-2xl border bg-zinc-200/60 border-zinc-300/60 dark:bg-zinc-900 dark:border-zinc-800">
                 <button onclick="switchTab('home')" id="tabHomeBtn" class="py-2.5 px-1 rounded-xl text-[10px] sm:text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 bg-indigo-600 text-white shadow-md">
                     <i data-lucide="home" class="w-4 h-4"></i> <span>Home</span>
                 </button>
                 <button onclick="switchTab('read')" id="tabReadBtn" class="py-2.5 px-1 rounded-xl text-[10px] sm:text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-zinc-500 hover:text-zinc-900 dark:hover:text-white">
-                    <i data-lucide="book" class="w-4 h-4"></i> <span>Scripture</span>
+                    <i data-lucide="book" class="w-4 h-4"></i> <span>Bible</span>
+                </button>
+                <button onclick="switchTab('studies')" id="tabStudiesBtn" class="py-2.5 px-1 rounded-xl text-[10px] sm:text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-zinc-500 hover:text-zinc-900 dark:hover:text-white">
+                    <i data-lucide="graduation-cap" class="w-4 h-4"></i> <span>Studies</span>
                 </button>
                 <button onclick="switchTab('bookmarks')" id="tabBookmarksBtn" class="py-2.5 px-1 rounded-xl text-[10px] sm:text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-zinc-500 hover:text-zinc-900 dark:hover:text-white">
                     <i data-lucide="bookmark" class="w-4 h-4"></i> <span class="truncate">Saved</span>
                 </button>
                 <button onclick="switchTab('chat')" id="tabChatBtn" class="py-2.5 px-1 rounded-xl text-[10px] sm:text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-zinc-500 hover:text-zinc-900 dark:hover:text-white">
-                    <i data-lucide="message-square" class="w-4 h-4"></i> <span class="truncate">AI Scholar</span>
+                    <i data-lucide="message-square" class="w-4 h-4"></i> <span class="truncate">Scholar</span>
                 </button>
             </div>
         </div>
@@ -149,6 +151,57 @@
             <h2 class="text-xl font-bold mb-4">Saved Verses</h2>
             <div id="bookmarksList" class="space-y-3">
                 <!-- Bookmarks populated here -->
+            </div>
+        </div>
+
+        <!-- TAB: PERSONAL STUDIES -->
+        <div id="sectionStudies" class="hidden space-y-6">
+            <div class="text-center py-2">
+                <h2 class="text-2xl font-serif font-bold tracking-tight">Personal Studies</h2>
+                <p class="text-zinc-500 text-xs mt-1">Explore curated topics or generate a custom study with Bible references.</p>
+            </div>
+
+            <!-- Custom AI Study Creator -->
+            <div class="p-5 rounded-3xl border bg-white border-zinc-200 shadow-sm dark:bg-zinc-900 dark:border-zinc-800 space-y-3">
+                <h3 class="font-bold text-sm flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i> Create Custom AI Study
+                </h3>
+                <form onsubmit="generateCustomStudy(event)" class="flex gap-2">
+                    <input type="text" id="studyTopicInput" placeholder="e.g., Grace, Armor of God, Book of James..." class="flex-1 px-3 py-2.5 rounded-xl border text-sm outline-none bg-zinc-50 border-zinc-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-white">
+                    <button type="submit" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold active:scale-95 transition-all shrink-0">
+                        Create
+                    </button>
+                </form>
+            </div>
+
+            <!-- Active Generated Study Result -->
+            <div id="customStudyResult" class="hidden p-5 rounded-3xl border bg-white border-zinc-200 shadow-md dark:bg-zinc-900 dark:border-zinc-800 space-y-3">
+                <div class="flex justify-between items-center border-b border-zinc-100 dark:border-zinc-800 pb-2 gap-2">
+                    <span id="customStudyTitle" class="font-bold text-indigo-600 dark:text-indigo-400 text-sm truncate">Study Guide</span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button id="saveCustomStudyBtn" onclick="saveCurrentCustomStudy()" class="hidden text-xs font-bold px-3 py-1 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95 transition-all">
+                            Save Study
+                        </button>
+                        <button onclick="document.getElementById('customStudyResult').classList.add('hidden')" class="text-xs text-zinc-400 hover:text-zinc-600">Close</button>
+                    </div>
+                </div>
+                <div id="customStudyBody" class="text-sm text-zinc-700 dark:text-zinc-300 space-y-2 leading-relaxed"></div>
+            </div>
+
+            <!-- My Saved Custom Studies -->
+            <div id="savedStudiesSection" class="hidden">
+                <h3 class="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-3">My Saved Studies</h3>
+                <div id="savedStudiesList" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Saved studies populated by JS -->
+                </div>
+            </div>
+
+            <!-- Curated Built-in Study Resources -->
+            <div>
+                <h3 class="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-3">Ready-Made Study Plans</h3>
+                <div id="curatedStudiesList" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Populated by JS -->
+                </div>
             </div>
         </div>
 
@@ -335,6 +388,26 @@
                     <button onclick="toggleRedLetter()" id="redLetterToggle" class="w-12 h-7 rounded-full transition-colors relative bg-indigo-600">
                         <div id="redLetterThumb" class="absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-transform left-6"></div>
                     </button>
+                </div>
+
+                <div class="h-px w-full bg-zinc-200 dark:bg-zinc-800"></div>
+
+                <!-- Backup & Restore Data -->
+                <div>
+                    <label class="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-2 block flex items-center gap-1.5">
+                        <i data-lucide="database" class="w-3.5 h-3.5 text-indigo-500"></i> Backup & Restore Data
+                    </label>
+                    <p class="text-[11px] text-zinc-500 mb-3">Save your bookmarks and custom studies to a file so you can move them to another phone anytime.</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="exportBackup()" class="text-xs font-bold px-3 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 flex items-center justify-center gap-1.5">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Backup
+                        </button>
+                        <label class="text-xs font-bold px-3 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import Backup
+                            <input type="file" id="importBackupInput" accept=".json" onchange="importBackup(event)" class="hidden">
+                        </label>
+                    </div>
+                    <p id="backupStatus" class="text-[11px] mt-2 hidden"></p>
                 </div>
             </div>
         </div>
@@ -566,7 +639,8 @@
             updateSettingsUI();
             loadChapter();
             renderBookmarks();
-            
+            renderCuratedStudies();
+            renderSavedStudies();
             document.addEventListener('selectionchange', () => {
                 const sel = window.getSelection().toString().trim();
                 const fab = document.getElementById('aiFab');
@@ -958,7 +1032,7 @@ Format cleanly with markdown headings and bullet points.`;
         }
 
         function switchTab(tab) {
-            ['Home', 'Read', 'Bookmarks', 'Chat'].forEach(t => {
+            ['Home', 'Read', 'Studies', 'Bookmarks', 'Chat'].forEach(t => {
                 const el = document.getElementById(`section${t}`);
                 if (el) el.classList.add('hidden');
                 const btn = document.getElementById(`tab${t}Btn`);
@@ -976,6 +1050,227 @@ Format cleanly with markdown headings and bullet points.`;
             } else {
                 document.getElementById('bottomNav').classList.add('hidden');
             }
+        }
+
+        // --- PERSONAL STUDIES FEATURE ---
+        let savedStudies = JSON.parse(localStorage.getItem('bible_saved_studies') || '[]');
+        let currentGeneratedStudy = null;
+
+        const CURATED_STUDIES = [
+            {
+                title: "Understanding Grace",
+                category: "Theology",
+                desc: "Discover how God's unmerited favor transforms everyday life.",
+                refs: [{ book: "Ephesians", ch: 2 }, { book: "Romans", ch: 5 }, { book: "2 Corinthians", ch: 12 }]
+            },
+            {
+                title: "Peace in Anxiety",
+                category: "Topic",
+                desc: "Scriptural anchors for overcoming worry and resting in God.",
+                refs: [{ book: "Philippians", ch: 4 }, { book: "Psalms", ch: 23 }, { book: "Matthew", ch: 6 }]
+            },
+            {
+                title: "Walking by Faith",
+                category: "Topic",
+                desc: "What it means to trust God when you cannot see the path ahead.",
+                refs: [{ book: "Hebrews", ch: 11 }, { book: "Proverbs", ch: 3 }, { book: "James", ch: 2 }]
+            },
+            {
+                title: "Who is Jesus? (John)",
+                category: "Book Study",
+                desc: "A foundational walkthrough of the life and identity of Christ.",
+                refs: [{ book: "John", ch: 1 }, { book: "John", ch: 3 }, { book: "John", ch: 14 }]
+            }
+        ];
+
+        function renderCuratedStudies() {
+            const container = document.getElementById('curatedStudiesList');
+            if (!container) return;
+            container.innerHTML = CURATED_STUDIES.map(s => `
+                <div class="p-4 rounded-2xl border bg-white border-zinc-200 dark:bg-zinc-900 dark:border-zinc-800 space-y-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">${s.category}</span>
+                    <h4 class="font-bold text-sm">${s.title}</h4>
+                    <p class="text-xs text-zinc-500">${s.desc}</p>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                        ${s.refs.map(r => `
+                            <button onclick="quickJump('${r.book}', ${r.ch})" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-300">
+                                ${r.book} ${r.ch}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function generateCustomStudy(e) {
+            e.preventDefault();
+            if (!getApiKey()) {
+                alert("Please tap the Settings (gear) icon and enter your free Gemini API key first.");
+                openSettings();
+                return;
+            }
+            const topic = document.getElementById('studyTopicInput').value.trim();
+            if (!topic) return;
+
+            const resultCard = document.getElementById('customStudyResult');
+            const titleEl = document.getElementById('customStudyTitle');
+            const bodyEl = document.getElementById('customStudyBody');
+            const saveBtn = document.getElementById('saveCustomStudyBtn');
+
+            currentGeneratedStudy = null;
+            if (saveBtn) saveBtn.classList.add('hidden');
+            resultCard.classList.remove('hidden');
+            titleEl.innerText = `Study: ${topic}`;
+            bodyEl.innerHTML = `<p class="text-zinc-500 animate-pulse">Building your personal study guide with Bible references...</p>`;
+
+            const prompt = `Create a simple, practical personal Bible study guide on the topic/book/theme: "${topic}".
+Include:
+1. A short **Overview** (2-3 sentences).
+2. **Key Bible References** (3 to 5 specific books/chapters/verses with a brief note on why each matters).
+3. **2 Reflection Questions** for personal journaling or prayer.
+Keep it concise, clear, and formatted with markdown.`;
+
+            const res = await callGemini(prompt, "You are a warm, knowledgeable Bible study teacher creating simple personal devotionals.");
+            if (res.text) {
+                currentGeneratedStudy = {
+                    id: Date.now().toString(),
+                    title: topic,
+                    content: res.text,
+                    createdAt: new Date().toLocaleDateString()
+                };
+                bodyEl.innerHTML = parseMarkdown(res.text);
+                if (saveBtn) {
+                    saveBtn.innerText = 'Save Study';
+                    saveBtn.disabled = false;
+                    saveBtn.classList.remove('hidden');
+                }
+            } else {
+                bodyEl.innerHTML = `<p class="text-red-500 font-medium">Error: ${res.error}</p>`;
+            }
+        }
+
+        function saveCurrentCustomStudy() {
+            if (!currentGeneratedStudy) return;
+            const saveBtn = document.getElementById('saveCustomStudyBtn');
+            if (!savedStudies.some(s => s.id === currentGeneratedStudy.id)) {
+                savedStudies.unshift(currentGeneratedStudy);
+                localStorage.setItem('bible_saved_studies', JSON.stringify(savedStudies));
+                renderSavedStudies();
+            }
+            if (saveBtn) {
+                saveBtn.innerText = 'Saved!';
+                saveBtn.disabled = true;
+            }
+        }
+
+        function renderSavedStudies() {
+            const section = document.getElementById('savedStudiesSection');
+            const list = document.getElementById('savedStudiesList');
+            if (!section || !list) return;
+
+            if (savedStudies.length === 0) {
+                section.classList.add('hidden');
+                list.innerHTML = '';
+                return;
+            }
+
+            section.classList.remove('hidden');
+            list.innerHTML = savedStudies.map(s => `
+                <div class="p-4 rounded-2xl border bg-white border-zinc-200 dark:bg-zinc-900 dark:border-zinc-800 space-y-2">
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Saved • ${s.createdAt}</span>
+                        <button onclick="deleteSavedStudy('${s.id}')" class="text-[11px] text-red-500 hover:underline">Delete</button>
+                    </div>
+                    <h4 class="font-bold text-sm truncate">${s.title}</h4>
+                    <button onclick="openSavedStudy('${s.id}')" class="text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-300">
+                        Open Study
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function openSavedStudy(id) {
+            const study = savedStudies.find(s => s.id === id);
+            if (!study) return;
+            const resultCard = document.getElementById('customStudyResult');
+            const titleEl = document.getElementById('customStudyTitle');
+            const bodyEl = document.getElementById('customStudyBody');
+            const saveBtn = document.getElementById('saveCustomStudyBtn');
+
+            titleEl.innerText = `Study: ${study.title}`;
+            bodyEl.innerHTML = parseMarkdown(study.content);
+            if (saveBtn) saveBtn.classList.add('hidden');
+            resultCard.classList.remove('hidden');
+            resultCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function deleteSavedStudy(id) {
+            savedStudies = savedStudies.filter(s => s.id !== id);
+            localStorage.setItem('bible_saved_studies', JSON.stringify(savedStudies));
+            renderSavedStudies();
+        }
+
+        // --- BACKUP & RESTORE (EXPORT / IMPORT JSON) ---
+        function exportBackup() {
+            const data = {
+                app: 'Bible AI App',
+                exportedAt: new Date().toISOString(),
+                bookmarks: bookmarks,
+                savedStudies: savedStudies
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `bible-ai-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            const status = document.getElementById('backupStatus');
+            if (status) {
+                status.classList.remove('hidden', 'text-red-500');
+                status.classList.add('text-green-600', 'dark:text-green-400');
+                status.innerText = 'Backup downloaded! Save it to Google Drive, iCloud, or email.';
+            }
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const status = document.getElementById('backupStatus');
+            const reader = new FileReader();
+
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed.bookmarks)) {
+                        bookmarks = parsed.bookmarks;
+                        localStorage.setItem('bible_bookmarks', JSON.stringify(bookmarks));
+                        renderBookmarks();
+                        renderVerses();
+                    }
+                    if (Array.isArray(parsed.savedStudies)) {
+                        savedStudies = parsed.savedStudies;
+                        localStorage.setItem('bible_saved_studies', JSON.stringify(savedStudies));
+                        renderSavedStudies();
+                    }
+                    if (status) {
+                        status.classList.remove('hidden', 'text-red-500');
+                        status.classList.add('text-green-600', 'dark:text-green-400');
+                        status.innerText = 'Backup restored successfully!';
+                    }
+                } catch (err) {
+                    if (status) {
+                        status.classList.remove('hidden', 'text-green-600', 'dark:text-green-400');
+                        status.classList.add('text-red-500');
+                        status.innerText = 'Invalid backup file. Please choose a valid .json backup.';
+                    }
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
         }
 
         function openSettings() {
@@ -1002,7 +1297,6 @@ Format cleanly with markdown headings and bullet points.`;
 
         function setVersion(vId) {
             currentVersion = VERSIONS.find(v => v.id === vId);
-            document.getElementById('headerVersion').innerText = currentVersion.short;
             renderVersionsList();
             loadChapter();
             closeSettings();
