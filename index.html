@@ -718,9 +718,10 @@
                 </div>
             `;
 
-            document.getElementById('headerBookChapter').innerText = `${currentBook.name} ${currentChapter}`;
-            document.getElementById('chapterTitle').innerText = `${currentBook.name} ${currentChapter}`;
-            document.getElementById('navChapterBtn').innerText = `${currentBook.name} ${currentChapter}`;
+            const titleEl = document.getElementById('chapterTitle');
+            const navBtnEl = document.getElementById('navChapterBtn');
+            if (titleEl) titleEl.innerText = `${currentBook.name} ${currentChapter}`;
+            if (navBtnEl) navBtnEl.innerText = `${currentBook.name} ${currentChapter}`;
 
             try {
                 const queryBook = currentBook.name.replace(/\s+/g, '+');
